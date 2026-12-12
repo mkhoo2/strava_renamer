@@ -3,11 +3,26 @@ from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
 
 from fastapi import HTTPException
+from starlette.requests import Request
 
-from app.main import handle_strava_webhook
+from app.main import handle_strava_webhook, strava_webhook_challenge
 
 
 class WebhookEndpointTests(unittest.TestCase):
+    def test_strava_validation_echoes_challenge_and_logs_request(self) -> None:
+        request = Request(
+            {
+                "type": "http",
+                "query_string": b"hub.mode=subscribe&hub.verify_token=test&hub.challenge=challenge-value",
+            }
+        )
+
+        with self.assertLogs("app.main", level="INFO") as captured:
+            result = strava_webhook_challenge(request)
+
+        self.assertEqual(result, {"hub.challenge": "challenge-value"})
+        self.assertIn("Received Strava webhook validation request", captured.output[0])
+
     def test_ignores_activity_update_events(self) -> None:
         result = handle_strava_webhook({"object_type": "activity", "aspect_type": "update"})
 

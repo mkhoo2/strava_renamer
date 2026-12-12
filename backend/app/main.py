@@ -24,7 +24,10 @@ from app.services.strava_service import (
 )
 
 app = FastAPI(title="Strava Renamer", version="0.1.0")
+log_level = getattr(logging, settings.LOG_LEVEL.upper(), logging.INFO)
+logging.basicConfig(level=log_level)
 logger = logging.getLogger(__name__)
+logger.setLevel(log_level)
 
 
 @app.on_event("startup")
@@ -101,7 +104,6 @@ def callback(request: Request) -> RedirectResponse:
             expires_at=expires_at,
             scopes=granted_scopes,
         )
-        print("TEST")
     except Exception:
         return RedirectResponse(f"{settings.FRONTEND_BASE_URL}/connect/callback?result=already_linked", status_code=302)
 
@@ -159,7 +161,13 @@ def disconnect(athlete_id: int | None = None) -> dict[str, str]:
 def strava_webhook_challenge(request: Request) -> dict[str, str]:
     challenge = request.query_params.get("hub.challenge")
     if not challenge:
+        logger.warning("Rejected Strava webhook validation request without hub.challenge")
         raise HTTPException(status_code=400, detail="Missing webhook challenge")
+    logger.info(
+        "Received Strava webhook validation request: mode=%s verify_token_present=%s",
+        request.query_params.get("hub.mode"),
+        request.query_params.get("hub.verify_token") is not None,
+    )
     return {"hub.challenge": challenge}
 
 

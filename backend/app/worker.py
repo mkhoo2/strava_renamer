@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 import logging
 from datetime import datetime, timedelta, timezone
 
@@ -151,3 +152,11 @@ def process_pending_jobs(limit: int = DEFAULT_BATCH_SIZE) -> dict[str, int]:
             results[status] += 1
 
     return results
+
+
+def main() -> None:
+    print(json.dumps(process_pending_jobs(), sort_keys=True))
+
+
+if __name__ == "__main__":
+    main()

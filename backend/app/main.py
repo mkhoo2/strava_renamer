@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import secrets
 from datetime import datetime, timezone
 from typing import Any
 
@@ -22,7 +21,6 @@ from app.services.strava_service import (
     upsert_connection,
     verify_and_consume_oauth_state,
 )
-from app.worker import process_pending_jobs
 
 app = FastAPI(title="Strava Renamer", version="0.1.0")
 
@@ -153,17 +151,6 @@ def disconnect(athlete_id: int | None = None) -> dict[str, str]:
         connection.disconnected_at = datetime.now(timezone.utc)
         session.commit()
     return {"status": "disconnected"}
-
-
-@app.get("/internal/cron/process-jobs")
-def process_cron_batch(request: Request) -> dict[str, int]:
-    if not settings.CRON_SECRET:
-        raise HTTPException(status_code=503, detail="Cron authentication is not configured")
-    expected_authorization = f"Bearer {settings.CRON_SECRET}"
-    authorization = request.headers.get("authorization", "")
-    if not secrets.compare_digest(authorization, expected_authorization):
-        raise HTTPException(status_code=401, detail="Unauthorized")
-    return process_pending_jobs()
 
 
 @app.get("/webhooks/strava")

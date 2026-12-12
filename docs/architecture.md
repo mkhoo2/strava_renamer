@@ -7,7 +7,7 @@ The repository uses a small monorepo split between a Next.js frontend and a Fast
 - Frontend: landing page, callback, privacy, terms, and dashboard shell
 - Backend: OAuth handling, token exchange, Strava API calls, and durable queue
 - Database: PostgreSQL in production with SQLAlchemy models and Alembic migrations
-- Job processing: bounded batches invoked by Vercel Cron
+- Job processing: bounded batches invoked by GitHub Actions
 
 ## OAuth flow
 
@@ -28,5 +28,5 @@ The repository uses a small monorepo split between a Next.js frontend and a Fast
 ## Job-processing lifecycle
 
 - Webhook events are accepted quickly and persisted to the durable queue.
-- Vercel Cron invokes a protected endpoint that claims a bounded number of pending jobs using database row locks.
+- cron-job.org dispatches the GitHub Actions workflow directly; the worker claims a bounded number of pending jobs using database row locks.
 - Retryable failures are scheduled with bounded attempts and exponential backoff; stale in-progress jobs are recovered.

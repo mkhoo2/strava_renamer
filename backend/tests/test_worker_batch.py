@@ -6,6 +6,18 @@ from app.worker import MAX_BATCH_SIZE, claim_jobs, process_pending_jobs
 
 
 class ProcessPendingJobsTests(unittest.TestCase):
+    @patch("app.worker.process_pending_jobs", return_value={"claimed": 1, "completed": 1, "failed": 0, "retry_scheduled": 0})
+    @patch("builtins.print")
+    def test_command_line_entrypoint_runs_a_batch(self, print_result, process_jobs) -> None:
+        from app.worker import main
+
+        main()
+
+        process_jobs.assert_called_once_with()
+        print_result.assert_called_once_with(
+            '{"claimed": 1, "completed": 1, "failed": 0, "retry_scheduled": 0}'
+        )
+
     @patch("app.worker.process_job", side_effect=["completed", "retry_scheduled"])
     @patch("app.worker.claim_jobs")
     def test_processes_only_the_claimed_batch(self, claim_jobs, process_job) -> None:

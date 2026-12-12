@@ -7,7 +7,7 @@ A Strava OAuth-only activity-renaming service built around a Next.js frontend an
 - Frontend: Next.js App Router for landing page, callback states, dashboard shell, privacy, and terms
 - Backend: FastAPI with SQLAlchemy 2, Alembic, and Pydantic v2
 - Durable queue: PostgreSQL tables for OAuth state, Strava connections, and asynchronous activity jobs
-- Worker: a bounded batch processor invoked by Vercel Cron to claim jobs, call the Strava API, and write status updates
+- Worker: a bounded batch processor invoked by GitHub Actions to claim jobs, call the Strava API, and write status updates; cron-job.org dispatches the workflow directly through GitHub's API
 
 ## Local setup
 
@@ -44,7 +44,6 @@ The API reads the following server-side values:
 - `STRAVA_CLIENT_SECRET`
 - `STRAVA_REDIRECT_URI`
 - `STRAVA_SCOPES`
-- `CRON_SECRET`
 - `FRONTEND_BASE_URL`
 - `TOKEN_ENCRYPTION_KEY`
 - `SESSION_TTL_SECONDS`
@@ -57,8 +56,8 @@ Do not add Strava secrets to `NEXT_PUBLIC_*` variables.
 
 - This initial implementation provides the required architecture and the main OAuth and worker flow, but production Strava registration and webhook subscriptions still require valid developer credentials.
 - Local development defaults to a SQLite-compatible fallback if `DATABASE_URL` is not configured; PostgreSQL is the intended production database.
-- In production, Vercel Cron invokes the bounded job processor once per minute. Configure the backend Vercel project's root directory as `backend` and set `CRON_SECRET` in its Production environment; Vercel sends it as a bearer token. Cron jobs run only on production deployments.
-- The webhook only writes jobs to the durable queue; the cron endpoint processes a bounded batch and schedules retries for transient failures.
+- In production, configure cron-job.org to call GitHub's workflow-dispatch API directly. See `docs/deployment.md` for the required URL, headers, and request body.
+- The webhook only writes jobs to the durable queue; each worker run processes a bounded batch and schedules retries for transient failures.
 
 ## Documentation
 

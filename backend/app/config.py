@@ -12,7 +12,6 @@ class Settings(BaseSettings):
     STRAVA_CLIENT_SECRET: str = "replace_me"
     STRAVA_REDIRECT_URI: str = "http://localhost:8000/api/v1/strava/callback"
     STRAVA_SCOPES: str = "activity:read,activity:write read"
-    CRON_SECRET: str = ""
     FRONTEND_BASE_URL: str = "http://localhost:3000"
     TOKEN_ENCRYPTION_KEY: str = "development-secret-key"
     SESSION_TTL_SECONDS: int = 600

@@ -5,9 +5,9 @@ The repository uses a small monorepo split between a Next.js frontend and a Fast
 ## Components
 
 - Frontend: landing page, callback, privacy, terms, and dashboard shell
-- Backend: OAuth handling, token exchange, Strava API calls, durable queue, and worker entry-points
+- Backend: OAuth handling, token exchange, Strava API calls, and durable queue
 - Database: PostgreSQL in production with SQLAlchemy models and Alembic migrations
-- Worker tier: a separate process that claims queued jobs and updates activity titles
+- Job processing: bounded batches invoked by Vercel Cron
 
 ## OAuth flow
 
@@ -23,10 +23,10 @@ The repository uses a small monorepo split between a Next.js frontend and a Fast
 - The browser never sees access or refresh tokens.
 - Tokens are encrypted before persistence.
 - The application does not trust caller-supplied athlete IDs for authorization.
-- The worker uses the stored OAuth connection to fetch activity details and update titles.
+- The batch processor uses the stored OAuth connection to fetch activity details and update titles.
 
-## Worker lifecycle
+## Job-processing lifecycle
 
 - Webhook events are accepted quickly and persisted to the durable queue.
-- The worker claims pending jobs and updates their state.
-- Retryable failures are scheduled with bounded attempts and clear failure categories.
+- Vercel Cron invokes a protected endpoint that claims a bounded number of pending jobs using database row locks.
+- Retryable failures are scheduled with bounded attempts and exponential backoff; stale in-progress jobs are recovered.

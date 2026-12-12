@@ -1,10 +1,46 @@
 import Link from "next/link";
+import { Suspense } from "react";
+import { connection } from "next/server";
 
 const steps = [
   "Connect your Strava account.",
   "Upload activities as usual.",
   "Let the service generate and apply activity titles automatically.",
 ];
+
+async function StravaConnectButton() {
+  await connection();
+
+  const backendBaseUrl = process.env.BACKEND_BASE_URL;
+  if (!backendBaseUrl) {
+    throw new Error("BACKEND_BASE_URL must be set to the backend origin.");
+  }
+
+  let backendUrl: URL;
+  try {
+    backendUrl = new URL(backendBaseUrl);
+  } catch {
+    throw new Error("BACKEND_BASE_URL must be an absolute HTTP or HTTPS URL.");
+  }
+  if (backendUrl.protocol !== "http:" && backendUrl.protocol !== "https:") {
+    throw new Error("BACKEND_BASE_URL must use HTTP or HTTPS.");
+  }
+
+  const stravaConnectUrl = new URL("/api/v1/strava/connect", backendUrl).toString();
+
+  return (
+    <a
+      href={stravaConnectUrl}
+      className="inline-flex items-center justify-center rounded-full bg-orange-500 px-5 py-3 text-sm font-semibold text-slate-950 transition hover:bg-orange-400"
+    >
+      <img
+        src="https://developers.strava.com/images/btn_strava_connectwith_orange.png"
+        alt="Connect with Strava"
+        className="h-12 w-auto"
+      />
+    </a>
+  );
+}
 
 export default function Home() {
   return (
@@ -40,16 +76,15 @@ export default function Home() {
               account or password.
             </p>
             <div className="mt-8 flex flex-wrap items-center gap-4">
-              <a
-                href="http://localhost:8000/api/v1/strava/connect"
-                className="inline-flex items-center justify-center rounded-full bg-orange-500 px-5 py-3 text-sm font-semibold text-slate-950 transition hover:bg-orange-400"
+              <Suspense
+                fallback={
+                  <span className="text-sm text-slate-300" role="status">
+                    Loading Strava connect button…
+                  </span>
+                }
               >
-                <img
-                  src="https://developers.strava.com/images/btn_strava_connectwith_orange.png"
-                  alt="Connect with Strava"
-                  className="h-12 w-auto"
-                />
-              </a>
+                <StravaConnectButton />
+              </Suspense>
             </div>
             <p className="mt-4 text-sm text-slate-400">
               Used through Strava OAuth. Independent app, not operated by Strava.

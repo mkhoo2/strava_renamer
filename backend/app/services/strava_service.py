@@ -154,7 +154,12 @@ def generate_activity_title(activity: dict[str, Any]) -> str:
     distance_label = ""
     if isinstance(distance_meters, (int, float)) and distance_meters > 0:
         distance_label = f" · {distance_meters / 1000:.1f} km"
-    return f"{sport}: {name}{distance_label}"
+    prefix = f"{sport}: "
+    if name.startswith(prefix):
+        if not distance_label or name.endswith(distance_label):
+            return name
+        name = name[len(prefix) :]
+    return f"{prefix}{name}{distance_label}"
 
 
 def decrypt_access_token(connection: StravaConnection) -> str:

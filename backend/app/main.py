@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import secrets
 from datetime import datetime, timezone
 from typing import Any
 
@@ -21,6 +22,7 @@ from app.services.strava_service import (
     upsert_connection,
     verify_and_consume_oauth_state,
 )
+from app.worker import process_pending_jobs
 
 app = FastAPI(title="Strava Renamer", version="0.1.0")
 
@@ -153,6 +155,17 @@ def disconnect(athlete_id: int | None = None) -> dict[str, str]:
     return {"status": "disconnected"}
 
 
+@app.get("/internal/cron/process-jobs")
+def process_cron_batch(request: Request) -> dict[str, int]:
+    if not settings.CRON_SECRET:
+        raise HTTPException(status_code=503, detail="Cron authentication is not configured")
+    expected_authorization = f"Bearer {settings.CRON_SECRET}"
+    authorization = request.headers.get("authorization", "")
+    if not secrets.compare_digest(authorization, expected_authorization):
+        raise HTTPException(status_code=401, detail="Unauthorized")
+    return process_pending_jobs()
+
+
 @app.get("/webhooks/strava")
 def strava_webhook_challenge(request: Request) -> dict[str, str]:
     challenge = request.query_params.get("hub.challenge")
@@ -163,14 +176,20 @@ def strava_webhook_challenge(request: Request) -> dict[str, str]:
 
 @app.post("/webhooks/strava")
 def handle_strava_webhook(payload: dict[str, Any]) -> dict[str, str]:
+    event_type = payload.get("object_type") or payload.get("type")
+    aspect_type = payload.get("aspect_type")
+    if event_type != "activity" or aspect_type != "create":
+        return {"status": "ignored"}
+
     owner_id = payload.get("owner_id") or (payload.get("owner", {}) or {}).get("id")
     object_id = payload.get("object_id") or (payload.get("object", {}) or {}).get("id")
-    aspect_type = payload.get("aspect_type")
-    event_type = payload.get("object_type") or payload.get("type") or "activity"
     if owner_id is None or object_id is None:
         raise HTTPException(status_code=400, detail="Missing Strava webhook identity fields")
 
-    source_event_id = payload.get("id") or f"{owner_id}:{object_id}:{aspect_type}:{int(datetime.now(timezone.utc).timestamp())}"
+    source_event_id = str(
+        payload.get("id")
+        or f"{payload.get('subscription_id', '')}:{owner_id}:{object_id}:{aspect_type}:{payload.get('event_time', '')}"
+    )
     with SessionLocal() as session:
         existing = (
             session.query(ProcessedWebhookEvent)

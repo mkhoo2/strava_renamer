@@ -19,6 +19,7 @@ The backend exposes a small API surface under `/api/v1` plus webhook and health 
 
 - `GET /webhooks/strava` accepts the Strava subscription challenge
 - `POST /webhooks/strava` validates the payload and writes a durable queue job
+- `GET /internal/cron/process-jobs` processes a bounded queue batch and requires `Authorization: Bearer <CRON_SECRET>`
 
 ## Response handling
 

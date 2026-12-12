@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import logging
 from datetime import datetime, timezone
 from typing import Any
 
@@ -23,6 +24,7 @@ from app.services.strava_service import (
 )
 
 app = FastAPI(title="Strava Renamer", version="0.1.0")
+logger = logging.getLogger(__name__)
 
 
 @app.on_event("startup")
@@ -165,52 +167,105 @@ def strava_webhook_challenge(request: Request) -> dict[str, str]:
 def handle_strava_webhook(payload: dict[str, Any]) -> dict[str, str]:
     event_type = payload.get("object_type") or payload.get("type")
     aspect_type = payload.get("aspect_type")
+    event_id = payload.get("id")
+    subscription_id = payload.get("subscription_id")
+    logger.info(
+        "Received Strava webhook: event_id=%s subscription_id=%s object_type=%s aspect_type=%s",
+        event_id,
+        subscription_id,
+        event_type,
+        aspect_type,
+    )
     if event_type != "activity" or aspect_type != "create":
+        logger.info(
+            "Ignoring Strava webhook: event_id=%s object_type=%s aspect_type=%s",
+            event_id,
+            event_type,
+            aspect_type,
+        )
         return {"status": "ignored"}
 
     owner_id = payload.get("owner_id") or (payload.get("owner", {}) or {}).get("id")
     object_id = payload.get("object_id") or (payload.get("object", {}) or {}).get("id")
     if owner_id is None or object_id is None:
+        logger.warning(
+            "Rejecting Strava activity-create webhook with missing identity: event_id=%s has_owner_id=%s has_object_id=%s",
+            event_id,
+            owner_id is not None,
+            object_id is not None,
+        )
         raise HTTPException(status_code=400, detail="Missing Strava webhook identity fields")
 
     source_event_id = str(
         payload.get("id")
         or f"{payload.get('subscription_id', '')}:{owner_id}:{object_id}:{aspect_type}:{payload.get('event_time', '')}"
     )
-    with SessionLocal() as session:
-        existing = (
-            session.query(ProcessedWebhookEvent)
-            .filter(ProcessedWebhookEvent.source_event_id == source_event_id)
-            .filter(ProcessedWebhookEvent.event_type == event_type)
-            .first()
-        )
-        if existing is not None:
-            return {"status": "accepted"}
-
-        connection = session.query(StravaConnection).filter(StravaConnection.strava_athlete_id == int(owner_id)).first()
-
-        session.add(
-            ProcessedWebhookEvent(
-                source_event_id=source_event_id,
-                event_type=event_type,
-                athlete_id=int(owner_id),
-                payload=payload,
-                processed_at=datetime.now(timezone.utc),
+    try:
+        with SessionLocal() as session:
+            existing = (
+                session.query(ProcessedWebhookEvent)
+                .filter(ProcessedWebhookEvent.source_event_id == source_event_id)
+                .filter(ProcessedWebhookEvent.event_type == event_type)
+                .first()
             )
-        )
-        session.flush()
+            if existing is not None:
+                logger.info(
+                    "Acknowledging duplicate Strava webhook: event_id=%s source_event_id=%s",
+                    event_id,
+                    source_event_id,
+                )
+                return {"status": "accepted"}
 
-        job = ActivityProcessingJob(
-            strava_connection_id=connection.id if connection else None,
-            strava_athlete_id=int(owner_id),
-            strava_activity_id=int(object_id),
-            event_type=event_type,
-            event_metadata={"payload": payload},
-            status="queued",
-            next_attempt_at=datetime.now(timezone.utc),
+            connection = session.query(StravaConnection).filter(
+                StravaConnection.strava_athlete_id == int(owner_id)
+            ).first()
+            if connection is None:
+                logger.warning(
+                    "No Strava connection found for activity-create webhook: event_id=%s athlete_id=%s; queueing without connection",
+                    event_id,
+                    owner_id,
+                )
+
+            session.add(
+                ProcessedWebhookEvent(
+                    source_event_id=source_event_id,
+                    event_type=event_type,
+                    athlete_id=int(owner_id),
+                    payload=payload,
+                    processed_at=datetime.now(timezone.utc),
+                )
+            )
+            session.flush()
+
+            job = ActivityProcessingJob(
+                strava_connection_id=connection.id if connection else None,
+                strava_athlete_id=int(owner_id),
+                strava_activity_id=int(object_id),
+                event_type=event_type,
+                event_metadata={"payload": payload},
+                status="queued",
+                next_attempt_at=datetime.now(timezone.utc),
+            )
+            session.add(job)
+            session.commit()
+            logger.info(
+                "Queued Strava activity job: event_id=%s source_event_id=%s athlete_id=%s activity_id=%s job_id=%s connection_found=%s",
+                event_id,
+                source_event_id,
+                owner_id,
+                object_id,
+                job.id,
+                connection is not None,
+            )
+    except Exception:
+        logger.exception(
+            "Failed to persist Strava activity-create webhook: event_id=%s source_event_id=%s athlete_id=%s activity_id=%s",
+            event_id,
+            source_event_id,
+            owner_id,
+            object_id,
         )
-        session.add(job)
-        session.commit()
+        raise
     return {"status": "accepted"}
 
 

@@ -6,6 +6,10 @@ from typing import List
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
+def parse_scopes(value: str) -> list[str]:
+    return value.replace(",", " ").split()
+
+
 class Settings(BaseSettings):
     DATABASE_URL: str = "sqlite:///./strava_renamer.db"
     STRAVA_CLIENT_ID: str = "replace_me"
@@ -26,7 +30,7 @@ class Settings(BaseSettings):
 
     @property
     def required_scopes(self) -> List[str]:
-        return [scope.strip() for scope in self.STRAVA_SCOPES.split(",") if scope.strip()]
+        return parse_scopes(self.STRAVA_SCOPES)
 
 
 @lru_cache(maxsize=1)

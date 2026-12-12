@@ -7,7 +7,7 @@ from typing import Any
 
 import httpx
 
-from app.config import settings
+from app.config import parse_scopes, settings
 from app.db import SessionLocal
 from app.models import OAuthState, StravaConnection
 from app.services.security import decrypt_value, encrypt_value, hash_state
@@ -83,8 +83,8 @@ def normalize_scope_value(scopes: str | list[str] | None) -> list[str]:
     if scopes is None:
         return []
     if isinstance(scopes, list):
-        return [scope.strip() for scope in scopes if scope and scope.strip()]
-    return [scope.strip() for scope in str(scopes).split(",") if scope and scope.strip()]
+        return [scope for value in scopes for scope in parse_scopes(value)]
+    return parse_scopes(str(scopes))
 
 
 def get_connection_for_athlete(athlete_id: int) -> StravaConnection | None:
@@ -136,12 +136,13 @@ def get_connection_summary(athlete_id: int | None = None) -> dict[str, Any]:
         connection = query.order_by(StravaConnection.created_at.desc()).first()
         if connection is None:
             return {"status": "not_connected", "connected": False, "renaming_enabled": False, "scopes": [], "athlete_id": None}
-        missing = [scope for scope in settings.required_scopes if scope not in connection.granted_scopes]
+        granted_scopes = normalize_scope_value(connection.granted_scopes)
+        missing = [scope for scope in settings.required_scopes if scope not in granted_scopes]
         return {
             "status": connection.status,
             "connected": connection.status == "connected" and not missing,
             "renaming_enabled": connection.renaming_enabled,
-            "scopes": connection.granted_scopes,
+            "scopes": granted_scopes,
             "athlete_id": connection.strava_athlete_id,
             "missing_scopes": missing,
         }

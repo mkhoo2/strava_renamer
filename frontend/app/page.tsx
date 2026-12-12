@@ -31,13 +31,9 @@ async function StravaConnectButton() {
   return (
     <a
       href={stravaConnectUrl}
-      className="inline-flex items-center justify-center rounded-full bg-orange-500 px-5 py-3 text-sm font-semibold text-slate-950 transition hover:bg-orange-400"
+      className="inline-flex h-12 items-center justify-center rounded-full bg-[#fc4c02] px-6 text-sm font-bold text-white transition hover:bg-[#e34402]"
     >
-      <img
-        src="https://developers.strava.com/images/btn_strava_connectwith_orange.png"
-        alt="Connect with Strava"
-        className="h-12 w-auto"
-      />
+      Connect with Strava
     </a>
   );
 }

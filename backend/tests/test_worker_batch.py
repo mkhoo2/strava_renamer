@@ -2,7 +2,8 @@ import unittest
 from types import SimpleNamespace
 from unittest.mock import patch
 
-from app.worker import MAX_BATCH_SIZE, claim_jobs, process_pending_jobs
+from app.services.strava_service import ActivityContent
+from app.worker import MAX_BATCH_SIZE, claim_jobs, process_job, process_pending_jobs
 
 
 class ProcessPendingJobsTests(unittest.TestCase):
@@ -62,6 +63,50 @@ class ProcessPendingJobsTests(unittest.TestCase):
     def test_rejects_a_batch_larger_than_the_configured_maximum(self) -> None:
         with self.assertRaises(ValueError):
             claim_jobs(limit=MAX_BATCH_SIZE + 1)
+
+    def test_updates_strava_title_and_description_together(self) -> None:
+        job = SimpleNamespace(
+            id="job",
+            strava_connection_id="connection",
+            strava_activity_id=123,
+        )
+        connection = SimpleNamespace(status="connected", renaming_enabled=True)
+
+        with patch("app.worker.SessionLocal") as session_local:
+            session = session_local.return_value.__enter__.return_value
+            session.query.return_value.filter.return_value.first.return_value = connection
+            with (
+                patch("app.worker.refresh_connection_if_needed", return_value=True),
+                patch("app.worker.decrypt_access_token", return_value="token"),
+                patch(
+                    "app.worker.httpx.get",
+                    return_value=SimpleNamespace(
+                        status_code=200,
+                        json=lambda: {"name": "Easy Run", "description": "Original description"},
+                    ),
+                ),
+                patch(
+                    "app.worker.generate_activity_content",
+                    return_value=ActivityContent(
+                        title="Run: A strong finish",
+                        description="You finished with strength.",
+                    ),
+                ),
+                patch("app.worker.httpx.put", return_value=SimpleNamespace(status_code=200)) as update,
+                patch("app.worker.complete_job", return_value="completed") as complete,
+            ):
+                status = process_job(job)
+
+        self.assertEqual(status, "completed")
+        update.assert_called_once()
+        self.assertEqual(
+            update.call_args.kwargs["json"],
+            {
+                "name": "Run: A strong finish",
+                "description": "You finished with strength.",
+            },
+        )
+        complete.assert_called_once_with(job, success=True)
 
 
 if __name__ == "__main__":

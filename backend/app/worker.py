@@ -10,7 +10,7 @@ from app.db import SessionLocal
 from app.models import ActivityProcessingJob, StravaConnection
 from app.services.strava_service import (
     decrypt_access_token,
-    generate_activity_title,
+    generate_activity_content,
     refresh_connection_if_needed,
 )
 
@@ -114,14 +114,17 @@ def process_job(job: ActivityProcessingJob) -> str:
         return complete_job(job, success=False, failure_category="provider_error", retryable=retryable)
 
     payload = response.json()
-    title = generate_activity_title(payload)
-    if payload.get("name") == title:
+    content = generate_activity_content(payload)
+    update_payload = {"name": content.title}
+    if content.description is not None:
+        update_payload["description"] = content.description
+    if all(payload.get(key) == value for key, value in update_payload.items()):
         return complete_job(job, success=True)
     try:
         patch_response = httpx.put(
             activity_url,
             headers={"Authorization": f"Bearer {access_token}", "Content-Type": "application/json"},
-            json={"name": title},
+            json=update_payload,
             timeout=30,
         )
     except httpx.RequestError:

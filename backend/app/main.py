@@ -5,7 +5,6 @@ from datetime import datetime, timezone
 from typing import Any
 
 from fastapi import FastAPI, HTTPException, Request
-from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, RedirectResponse
 from sqlalchemy import text
 
@@ -30,13 +29,6 @@ from app.services.strava_service import (
 )
 
 app = FastAPI(title="Strava Renamer", version="0.1.0")
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=[settings.FRONTEND_BASE_URL.rstrip("/")],
-    allow_methods=["GET"],
-    allow_headers=["*"],
-    allow_credentials=True,
-)
 log_level = getattr(logging, settings.LOG_LEVEL.upper(), logging.INFO)
 logging.basicConfig(level=log_level)
 logger = logging.getLogger(__name__)
@@ -121,15 +113,11 @@ def callback(request: Request) -> RedirectResponse:
         return RedirectResponse(f"{settings.FRONTEND_BASE_URL}/connect/callback?result=already_linked", status_code=302)
 
     result = "connected" if not missing_required_scopes else "missing_permissions"
-    response = RedirectResponse(f"{settings.FRONTEND_BASE_URL}/connect/callback?result={result}&athlete_id={athlete_id}", status_code=302)
-    secure_cookie = settings.STRAVA_REDIRECT_URI.startswith("https://")
-    response.set_cookie(
-        key="strava_user_session",
-        value=build_strava_user_session(athlete_id),
-        httponly=True,
-        secure=secure_cookie,
-        samesite="none" if secure_cookie else "lax",
-        max_age=settings.USER_SESSION_TTL_SECONDS,
+    session_token = build_strava_user_session(athlete_id)
+    response = RedirectResponse(
+        f"{settings.FRONTEND_BASE_URL}/connect/callback?result={result}&athlete_id={athlete_id}"
+        f"#session={session_token}",
+        status_code=302,
     )
     response.delete_cookie("strava_oauth_session")
     return response
@@ -137,7 +125,11 @@ def callback(request: Request) -> RedirectResponse:
 
 @app.get("/api/v1/strava/status")
 def status(request: Request) -> ConnectionStatusResponse:
-    athlete_id = get_strava_athlete_id_from_session(request.cookies.get("strava_user_session"))
+    authorization = request.headers.get("authorization", "")
+    scheme, _, session_token = authorization.partition(" ")
+    if scheme.lower() != "bearer":
+        session_token = ""
+    athlete_id = get_strava_athlete_id_from_session(session_token)
     info = get_connection_summary(athlete_id)
     return ConnectionStatusResponse(**info)
 

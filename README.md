@@ -44,8 +44,8 @@ The API reads the following server-side values:
 - `STRAVA_CLIENT_SECRET`
 - `STRAVA_REDIRECT_URI`
 - `STRAVA_SCOPES`
-- `GEMINI_API_KEY` (optional; uses a deterministic title and retains the current description when unset or unavailable)
-- `GEMINI_MODEL` (optional; defaults to `gemini-2.5-flash`)
+- `OPENROUTER_API_KEY` (optional; uses a deterministic title and retains the current description when unset or unavailable)
+- `OPENROUTER_MODEL` (required when `OPENROUTER_API_KEY` is set; use an OpenRouter model ID that supports structured outputs)
 - `FRONTEND_BASE_URL`
 - `TOKEN_ENCRYPTION_KEY`
 - `SESSION_TTL_SECONDS`
@@ -53,7 +53,7 @@ The API reads the following server-side values:
 
 The frontend reads `BACKEND_BASE_URL` from `frontend/.env.local` in development or the frontend deployment environment in production. Set it to the backend's absolute HTTP(S) origin (for example, `https://api.example.com`, with no path). The Connect button reads this value at request time, so it can be changed without rebuilding the frontend.
 
-Do not add Strava secrets to `NEXT_PUBLIC_*` variables.
+Do not add Strava or OpenRouter API keys to `NEXT_PUBLIC_*` variables.
 
 ## Notes and known limitations
 
@@ -61,7 +61,7 @@ Do not add Strava secrets to `NEXT_PUBLIC_*` variables.
 - Local development defaults to a SQLite-compatible fallback if `DATABASE_URL` is not configured; PostgreSQL is the intended production database.
 - In production, configure cron-job.org to call GitHub's workflow-dispatch API directly. See `docs/deployment.md` for the required URL, headers, and request body.
 - The webhook only writes jobs to the durable queue; each worker run processes a bounded batch and schedules retries for transient failures.
-- When configured, Gemini generates a motivational activity title and description in one request. If it is unavailable, the service keeps the existing description and uses the deterministic title format.
+- When configured, OpenRouter generates a motivational activity title and description in one request. If it is unavailable, the service keeps the existing description and uses the deterministic title format.
 
 ## Documentation
 

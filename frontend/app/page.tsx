@@ -130,6 +130,29 @@ export default function Home() {
             <p className="mt-4 text-sm text-slate-400">
               Used through Strava OAuth. Independent app, not operated by Strava.
             </p>
+            <div className="mt-8">
+              <p className="mb-3 text-xs font-semibold uppercase tracking-[0.18em] text-slate-400">
+                Find me elsewhere
+              </p>
+              <div className="flex flex-wrap gap-3">
+                <a
+                  href="https://www.strava.com/athletes/63058628"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex min-h-12 items-center rounded-xl border border-orange-500/30 bg-orange-500/10 px-4 text-sm font-semibold text-orange-200 transition hover:border-orange-400/60 hover:bg-orange-500/20"
+                >
+                  My Strava profile
+                </a>
+                <a
+                  href="https://my-vanity-rho.vercel.app/"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex min-h-12 items-center rounded-xl border border-slate-700 bg-slate-900 px-4 text-sm font-semibold text-slate-200 transition hover:border-slate-500 hover:bg-slate-800"
+                >
+                  About Me
+                </a>
+              </div>
+            </div>
           </div>
 
           <div className="rounded-3xl border border-slate-700 bg-slate-900/70 p-6 shadow-2xl shadow-orange-500/10 backdrop-blur">

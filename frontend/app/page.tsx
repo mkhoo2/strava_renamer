@@ -8,9 +8,26 @@ const steps = [
   "Let the service generate and apply activity titles automatically.",
 ];
 
-async function StravaConnectButton() {
-  await connection();
+type ConnectionStatusResponse = {
+  connected: boolean;
+  status: string;
+  missing_scopes: string[];
+};
 
+function isConnectionStatusResponse(value: unknown): value is ConnectionStatusResponse {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    "connected" in value &&
+    typeof value.connected === "boolean" &&
+    "status" in value &&
+    typeof value.status === "string" &&
+    "missing_scopes" in value &&
+    Array.isArray(value.missing_scopes)
+  );
+}
+
+function getBackendBaseUrl(): URL {
   const backendBaseUrl = process.env.BACKEND_BASE_URL;
   if (!backendBaseUrl) {
     throw new Error("BACKEND_BASE_URL must be set to the backend origin.");
@@ -26,7 +43,12 @@ async function StravaConnectButton() {
     throw new Error("BACKEND_BASE_URL must use HTTP or HTTPS.");
   }
 
-  const stravaConnectUrl = new URL("/api/v1/strava/connect", backendUrl).toString();
+  return backendUrl;
+}
+
+async function StravaConnectButton() {
+  await connection();
+  const stravaConnectUrl = new URL("/api/v1/strava/connect", getBackendBaseUrl()).toString();
 
   return (
     <a
@@ -36,6 +58,29 @@ async function StravaConnectButton() {
       Connect with Strava
     </a>
   );
+}
+
+async function ConnectionStatus() {
+  await connection();
+  const response = await fetch(new URL("/api/v1/strava/status", getBackendBaseUrl()), {
+    cache: "no-store",
+  });
+  if (!response.ok) {
+    throw new Error(`Could not load Strava connection status (HTTP ${response.status}).`);
+  }
+
+  const payload: unknown = await response.json();
+  if (!isConnectionStatusResponse(payload)) {
+    throw new Error("The backend returned an invalid Strava connection status.");
+  }
+
+  const label = payload.connected
+    ? "Connected"
+    : payload.status === "connected" && payload.missing_scopes.length > 0
+      ? "Missing permissions"
+      : "Not connected";
+
+  return <p className="text-2xl font-bold text-white">{label}</p>;
 }
 
 export default function Home() {
@@ -91,7 +136,9 @@ export default function Home() {
             <div className="mb-4 flex items-center justify-between">
               <div>
                 <p className="text-sm text-slate-400">Connection status</p>
-                <p className="text-2xl font-bold text-white">Not connected</p>
+                <Suspense fallback={<p className="text-sm text-slate-300" role="status">Checking connection…</p>}>
+                  <ConnectionStatus />
+                </Suspense>
               </div>
               <div className="rounded-full border border-slate-700 bg-slate-800 px-3 py-1 text-xs text-slate-300">
                 OAuth only

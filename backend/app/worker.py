@@ -6,6 +6,7 @@ from datetime import datetime, timedelta, timezone
 
 import httpx
 
+from app.config import settings
 from app.db import SessionLocal
 from app.models import ActivityProcessingJob, StravaConnection
 from app.services.strava_service import (
@@ -34,6 +35,12 @@ def claim_jobs(limit: int = DEFAULT_BATCH_SIZE) -> list[ActivityProcessingJob]:
             .all()
         )
         for job in stale_jobs:
+            logger.warning(
+                "Recovering stale activity job %s (attempt %d/%d)",
+                job.id,
+                job.attempt_count,
+                job.max_attempts,
+            )
             job.failure_category = "worker_timeout"
             job.updated_at = now
             if job.attempt_count >= job.max_attempts:
@@ -137,7 +144,9 @@ def process_job(job: ActivityProcessingJob) -> str:
 
 
 def process_pending_jobs(limit: int = DEFAULT_BATCH_SIZE) -> dict[str, int]:
+    logger.info("Starting activity job batch (limit=%d)", limit)
     jobs = claim_jobs(limit=limit)
+    logger.info("Claimed %d activity job(s)", len(jobs))
     results = {
         "claimed": len(jobs),
         "completed": 0,
@@ -151,13 +160,27 @@ def process_pending_jobs(limit: int = DEFAULT_BATCH_SIZE) -> dict[str, int]:
         except Exception:
             logger.exception("Failed processing activity job %s", job.id)
             status = complete_job(job, success=False, failure_category="worker_error", retryable=True)
+        logger.info("Activity job %s finished with status %s", job.id, status)
         if status in results:
             results[status] += 1
 
+    logger.info(
+        "Finished activity job batch (claimed=%d, completed=%d, failed=%d, retry_scheduled=%d)",
+        results["claimed"],
+        results["completed"],
+        results["failed"],
+        results["retry_scheduled"],
+    )
     return results
 
 
 def main() -> None:
+    log_level = getattr(logging, settings.LOG_LEVEL.upper(), logging.INFO)
+    logging.basicConfig(
+        level=log_level,
+        format="%(asctime)s %(levelname)s %(name)s %(message)s",
+    )
+    logger.setLevel(log_level)
     print(json.dumps(process_pending_jobs(), sort_keys=True))
 
 

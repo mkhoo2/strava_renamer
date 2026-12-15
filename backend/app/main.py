@@ -5,6 +5,7 @@ from datetime import datetime, timezone
 from typing import Any
 
 from fastapi import FastAPI, HTTPException, Request
+from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, RedirectResponse
 from sqlalchemy import text
 
@@ -12,7 +13,12 @@ from app.config import settings
 from app.db import Base, SessionLocal, engine
 from app.models import ActivityProcessingJob, OAuthState, ProcessedWebhookEvent, StravaConnection
 from app.schemas import ConnectionStatusResponse, HealthResponse, StravaSettingsUpdate, WebhookEventEnvelope
-from app.services.security import build_browser_session_id, hash_state
+from app.services.security import (
+    build_browser_session_id,
+    build_strava_user_session,
+    get_strava_athlete_id_from_session,
+    hash_state,
+)
 from app.services.strava_service import (
     build_strava_authorize_url,
     exchange_code_for_tokens,
@@ -24,6 +30,13 @@ from app.services.strava_service import (
 )
 
 app = FastAPI(title="Strava Renamer", version="0.1.0")
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=[settings.FRONTEND_BASE_URL.rstrip("/")],
+    allow_methods=["GET"],
+    allow_headers=["*"],
+    allow_credentials=True,
+)
 log_level = getattr(logging, settings.LOG_LEVEL.upper(), logging.INFO)
 logging.basicConfig(level=log_level)
 logger = logging.getLogger(__name__)
@@ -53,7 +66,7 @@ def health_ready() -> HealthResponse:
 @app.get("/api/v1/strava/connect")
 def connect(request: Request) -> RedirectResponse:
     state = __import__("secrets").token_urlsafe(32)
-    browser_session_id = request.cookies.get("strava_oauth_session") or __import__("secrets").token_urlsafe(32)
+    browser_session_id = request.cookies.get("strava_oauth_session") or build_browser_session_id()
     persist_oauth_state(browser_session_id, state)
     response = RedirectResponse(build_strava_authorize_url(state), status_code=302)
     response.set_cookie(
@@ -109,13 +122,23 @@ def callback(request: Request) -> RedirectResponse:
 
     result = "connected" if not missing_required_scopes else "missing_permissions"
     response = RedirectResponse(f"{settings.FRONTEND_BASE_URL}/connect/callback?result={result}&athlete_id={athlete_id}", status_code=302)
+    secure_cookie = settings.STRAVA_REDIRECT_URI.startswith("https://")
+    response.set_cookie(
+        key="strava_user_session",
+        value=build_strava_user_session(athlete_id),
+        httponly=True,
+        secure=secure_cookie,
+        samesite="none" if secure_cookie else "lax",
+        max_age=settings.USER_SESSION_TTL_SECONDS,
+    )
     response.delete_cookie("strava_oauth_session")
     return response
 
 
 @app.get("/api/v1/strava/status")
-def status() -> ConnectionStatusResponse:
-    info = get_connection_summary()
+def status(request: Request) -> ConnectionStatusResponse:
+    athlete_id = get_strava_athlete_id_from_session(request.cookies.get("strava_user_session"))
+    info = get_connection_summary(athlete_id)
     return ConnectionStatusResponse(**info)
 
 

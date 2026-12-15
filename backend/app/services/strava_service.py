@@ -181,10 +181,19 @@ def upsert_connection(
 
 
 def get_connection_summary(athlete_id: int | None = None) -> dict[str, Any]:
+    if athlete_id is None:
+        return {
+            "status": "not_connected",
+            "connected": False,
+            "renaming_enabled": False,
+            "scopes": [],
+            "athlete_id": None,
+            "missing_scopes": [],
+        }
+
     with SessionLocal() as session:
         query = session.query(StravaConnection)
-        if athlete_id is not None:
-            query = query.filter(StravaConnection.strava_athlete_id == athlete_id)
+        query = query.filter(StravaConnection.strava_athlete_id == athlete_id)
         connection = query.order_by(StravaConnection.created_at.desc()).first()
         if connection is None:
             return {"status": "not_connected", "connected": False, "renaming_enabled": False, "scopes": [], "athlete_id": None}

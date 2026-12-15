@@ -21,6 +21,7 @@ class Settings(BaseSettings):
     FRONTEND_BASE_URL: str = "http://localhost:3000"
     TOKEN_ENCRYPTION_KEY: str = "development-secret-key"
     SESSION_TTL_SECONDS: int = 600
+    USER_SESSION_TTL_SECONDS: int = 2_592_000
     LOG_LEVEL: str = "INFO"
 
     model_config = SettingsConfigDict(

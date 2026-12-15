@@ -27,7 +27,7 @@ class ScopeNormalizationTests(unittest.TestCase):
     def test_connection_summary_normalizes_scopes_already_saved_as_one_string(self, session_local) -> None:
         session = MagicMock()
         session.__enter__.return_value = session
-        session.query.return_value.order_by.return_value.first.return_value = SimpleNamespace(
+        session.query.return_value.filter.return_value.order_by.return_value.first.return_value = SimpleNamespace(
             status="connected",
             renaming_enabled=True,
             granted_scopes=["activity:read activity:write read"],
@@ -35,11 +35,20 @@ class ScopeNormalizationTests(unittest.TestCase):
         )
         session_local.return_value = session
 
-        summary = get_connection_summary()
+        summary = get_connection_summary(123)
 
         self.assertTrue(summary["connected"])
         self.assertEqual(summary["scopes"], ["activity:read", "activity:write", "read"])
         self.assertEqual(summary["missing_scopes"], [])
+
+    @patch("app.services.strava_service.SessionLocal")
+    def test_connection_summary_without_athlete_id_does_not_use_latest_connection(self, session_local) -> None:
+        summary = get_connection_summary()
+
+        self.assertFalse(summary["connected"])
+        self.assertEqual(summary["status"], "not_connected")
+        self.assertIsNone(summary["athlete_id"])
+        session_local.assert_not_called()
 
 
 if __name__ == "__main__":

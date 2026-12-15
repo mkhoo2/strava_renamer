@@ -49,6 +49,7 @@ The API reads the following server-side values:
 - `FRONTEND_BASE_URL`
 - `TOKEN_ENCRYPTION_KEY`
 - `SESSION_TTL_SECONDS`
+- `USER_SESSION_TTL_SECONDS` (optional; defaults to 30 days for the browser's Strava connection session)
 
 The frontend reads `BACKEND_BASE_URL` from `frontend/.env.local` in development or the frontend deployment environment in production. Set it to the backend's absolute HTTP(S) origin (for example, `https://api.example.com`, with no path). The Connect button reads this value at request time, so it can be changed without rebuilding the frontend.
 

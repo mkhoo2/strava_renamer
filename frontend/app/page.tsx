@@ -1,31 +1,13 @@
 import Link from "next/link";
 import { Suspense } from "react";
 import { connection } from "next/server";
+import ConnectionStatusClient from "./connection-status";
 
 const steps = [
   "Connect your Strava account.",
   "Upload activities as usual.",
   "Let the service generate and apply activity titles automatically.",
 ];
-
-type ConnectionStatusResponse = {
-  connected: boolean;
-  status: string;
-  missing_scopes: string[];
-};
-
-function isConnectionStatusResponse(value: unknown): value is ConnectionStatusResponse {
-  return (
-    typeof value === "object" &&
-    value !== null &&
-    "connected" in value &&
-    typeof value.connected === "boolean" &&
-    "status" in value &&
-    typeof value.status === "string" &&
-    "missing_scopes" in value &&
-    Array.isArray(value.missing_scopes)
-  );
-}
 
 function getBackendBaseUrl(): URL {
   const backendBaseUrl = process.env.BACKEND_BASE_URL;
@@ -62,25 +44,7 @@ async function StravaConnectButton() {
 
 async function ConnectionStatus() {
   await connection();
-  const response = await fetch(new URL("/api/v1/strava/status", getBackendBaseUrl()), {
-    cache: "no-store",
-  });
-  if (!response.ok) {
-    throw new Error(`Could not load Strava connection status (HTTP ${response.status}).`);
-  }
-
-  const payload: unknown = await response.json();
-  if (!isConnectionStatusResponse(payload)) {
-    throw new Error("The backend returned an invalid Strava connection status.");
-  }
-
-  const label = payload.connected
-    ? "Connected"
-    : payload.status === "connected" && payload.missing_scopes.length > 0
-      ? "Missing permissions"
-      : "Not connected";
-
-  return <p className="text-2xl font-bold text-white">{label}</p>;
+  return <ConnectionStatusClient backendBaseUrl={getBackendBaseUrl().toString()} />;
 }
 
 export default function Home() {

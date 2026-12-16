@@ -44,8 +44,8 @@ The API reads the following server-side values:
 - `STRAVA_CLIENT_SECRET`
 - `STRAVA_REDIRECT_URI`
 - `STRAVA_SCOPES`
-- `OPENROUTER_API_KEY` (optional; uses a deterministic title and retains the current description when unset or unavailable)
-- `OPENROUTER_MODEL` (required when `OPENROUTER_API_KEY` is set; use an OpenRouter model ID that supports structured outputs)
+- `GEMINI_API_KEY` (optional; uses a deterministic title and retains the current description when unset or unavailable)
+- `GEMINI_MODEL` (required when `GEMINI_API_KEY` is set; use a Gemini Developer API model ID that supports structured output)
 - `FRONTEND_BASE_URL`
 - `TOKEN_ENCRYPTION_KEY`
 - `SESSION_TTL_SECONDS`
@@ -53,7 +53,7 @@ The API reads the following server-side values:
 
 The frontend reads `BACKEND_BASE_URL` from `frontend/.env.local` in development or the frontend deployment environment in production. Set it to the backend's absolute HTTP(S) origin (for example, `https://api.example.com`, with no path). The Connect button reads this value at request time, so it can be changed without rebuilding the frontend.
 
-Do not add Strava or OpenRouter API keys to `NEXT_PUBLIC_*` variables.
+Do not add Strava or Gemini API keys to `NEXT_PUBLIC_*` variables.
 
 ## Notes and known limitations
 

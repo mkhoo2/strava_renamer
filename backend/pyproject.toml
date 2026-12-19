@@ -9,6 +9,7 @@ dependencies = [
   "sqlalchemy>=2.0.35",
   "alembic>=1.14.0",
   "httpx>=0.27.0",
+  "polyline>=2.0.2",
   "google-genai>=1.0.0",
   "pydantic-settings>=2.2.1",
   "python-dotenv>=1.0.1",

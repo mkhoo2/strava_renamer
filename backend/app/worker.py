@@ -121,7 +121,11 @@ def process_job(job: ActivityProcessingJob) -> str:
         return complete_job(job, success=False, failure_category="provider_error", retryable=retryable)
 
     payload = response.json()
-    content = generate_activity_content(payload)
+    content = generate_activity_content(
+        payload,
+        access_token=access_token,
+        activity_id=job.strava_activity_id,
+    )
     update_payload = {"name": content.title}
     if content.description is not None:
         update_payload["description"] = content.description

@@ -311,7 +311,8 @@ def _generate_gemini_activity_content(
         encoded_route = activity_map.get("polyline") or activity_map.get("summary_polyline")
     route_coordinates = _decode_activity_route(encoded_route)
     if access_token:
-        activity_id = activity_id or activity.get("id")
+        if activity_id is None:
+            activity_id = activity.get("id")
         streams = _get_activity_streams(activity_id, access_token) if activity_id is not None else {}
     else:
         streams = {}
@@ -351,6 +352,15 @@ def _generate_gemini_activity_content(
 
 
 def _get_activity_streams(activity_id: int | str, access_token: str) -> dict[str, Any]:
+    activity_id_text = str(activity_id)
+    if (
+        not activity_id_text.isascii()
+        or not activity_id_text.isdecimal()
+        or len(activity_id_text) > 20
+        or int(activity_id_text) < 1
+    ):
+        logger.warning("Skipping Strava stream request for invalid activity ID")
+        return {}
     url = f"https://www.strava.com/api/v3/activities/{activity_id}/streams"
     try:
         response = httpx.get(

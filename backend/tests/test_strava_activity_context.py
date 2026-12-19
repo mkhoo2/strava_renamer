@@ -44,9 +44,8 @@ class GenerateGeminiActivityContextTests(unittest.TestCase):
             },
             timeout=30,
         )
-        context = json.loads(client.interactions.create.call_args.kwargs["input"].split(
-            "Activity context:\n", maxsplit=1
-        )[1])
+        prompt = client.interactions.create.call_args.kwargs["input"]
+        context = json.loads(prompt.split("Activity context:\n", maxsplit=1)[1])
         self.assertEqual(
             context["route_coordinates"],
             [[38.5, -120.2], [40.7, -120.95], [43.252, -126.453]],
@@ -75,9 +74,8 @@ class GenerateGeminiActivityContextTests(unittest.TestCase):
             activity_id=123,
         )
 
-        context = json.loads(client.interactions.create.call_args.kwargs["input"].split(
-            "Activity context:\n", maxsplit=1
-        )[1])
+        prompt = client.interactions.create.call_args.kwargs["input"]
+        context = json.loads(prompt.split("Activity context:\n", maxsplit=1)[1])
         self.assertEqual(context["route_coordinates"], [])
         self.assertEqual(context["recording"], {})
 

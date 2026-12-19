@@ -91,13 +91,18 @@ class ProcessPendingJobsTests(unittest.TestCase):
                         title="Run: A strong finish",
                         description="You finished with strength.",
                     ),
-                ),
+                ) as generate_content,
                 patch("app.worker.httpx.put", return_value=SimpleNamespace(status_code=200)) as update,
                 patch("app.worker.complete_job", return_value="completed") as complete,
             ):
                 status = process_job(job)
 
         self.assertEqual(status, "completed")
+        generate_content.assert_called_once_with(
+            {"name": "Easy Run", "description": "Original description"},
+            access_token="token",
+            activity_id=123,
+        )
         update.assert_called_once()
         self.assertEqual(
             update.call_args.kwargs["json"],
